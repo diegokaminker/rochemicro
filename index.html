@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Arquitectura de integración KERN LIS PLUS · Roche Navify</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface-2: #243044;
+      --border: #2d3a4f;
+      --text: #e8eef6;
+      --muted: #8b9bb4;
+      --klp: #2b6cb0;
+      --klp-glow: rgba(43, 108, 176, 0.35);
+      --kmp: #0d9488;
+      --navify: #c2410c;
+      --his: #7c3aed;
+      --lis: #b45309;
+      --report: #059669;
+      --accent: #38bdf8;
+      --step-idle: #334155;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: "Cascadia Code", "SF Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 2rem 1.5rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #152033 0%, var(--bg) 100%);
+    }
+
+    header .wrap { max-width: 1100px; margin: 0 auto; }
+
+    header h1 {
+      font-size: 1.55rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.4rem;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 52rem;
+    }
+
+    nav.toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.1rem;
+    }
+
+    nav.toc a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+
+    nav.toc a:hover { border-color: var(--accent); }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
+
+    section { margin-bottom: 3rem; }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 650;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 1.25rem 0 0.6rem;
+      color: var(--accent);
+    }
+
+    p, li { color: #c5d0e0; font-size: 0.95rem; }
+
+    ul { padding-left: 1.25rem; margin: 0.5rem 0 1rem; }
+    li { margin-bottom: 0.35rem; }
+
+    .note {
+      background: var(--surface);
+      border-left: 3px solid var(--accent);
+      padding: 0.85rem 1rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* —— Diagrama estático (SVG) —— */
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin: 1rem 0 1.5rem;
+      overflow-x: auto;
+    }
+
+    .diagram-card figcaption {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+      text-align: center;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      margin: 0.75rem 0 1rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .legend span::before {
+      content: "";
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 0.4rem;
+      vertical-align: middle;
+    }
+
+    .legend .l-klp::before { background: var(--klp); }
+    .legend .l-kmp::before { background: var(--kmp); }
+    .legend .l-nav::before { background: var(--navify); }
+    .legend .l-his::before { background: var(--his); }
+    .legend .l-lis::before { background: var(--lis); }
+    .legend .l-rep::before { background: var(--report); }
+
+    /* —— Visor dinámico —— */
+    .viz {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .viz-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      padding: 1rem 1.15rem;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .viz-toolbar label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-right: 0.35rem;
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 0.875rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 0.45rem 0.75rem;
+      cursor: pointer;
+    }
+
+    select { min-width: 14rem; }
+
+    button.primary {
+      background: var(--klp);
+      border-color: #1e4e8c;
+      font-weight: 600;
+    }
+
+    button.primary:hover { filter: brightness(1.1); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .viz-body {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      min-height: 420px;
+    }
+
+    @media (max-width: 800px) {
+      .viz-body { grid-template-columns: 1fr; }
+    }
+
+    .stage {
+      position: relative;
+      padding: 1.5rem;
+      min-height: 400px;
+    }
+
+    .stage svg { width: 100%; height: auto; max-height: 480px; }
+
+    .node {
+      transition: opacity 0.35s, filter 0.35s;
+    }
+
+    .node.dim { opacity: 0.25; filter: grayscale(0.6); }
+    .node.active {
+      filter: drop-shadow(0 0 8px var(--klp-glow));
+    }
+
+    .flow-edge {
+      stroke-dasharray: 8 6;
+      stroke-opacity: 0.25;
+      transition: stroke-opacity 0.3s, stroke-width 0.3s;
+    }
+
+    .flow-edge.lit {
+      stroke-opacity: 1;
+      stroke-width: 2.5;
+      animation: dash 0.8s linear infinite;
+    }
+
+    @keyframes dash {
+      to { stroke-dashoffset: -28; }
+    }
+
+    .packet {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 5;
+      transform: translate(-50%, -50%);
+    }
+
+    .side-panel {
+      border-left: 1px solid var(--border);
+      background: #121a26;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 800px) {
+      .side-panel { border-left: none; border-top: 1px solid var(--border); }
+    }
+
+    .side-panel h4 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .step-list {
+      list-style: none;
+      flex: 1;
+      overflow-y: auto;
+      max-height: 320px;
+    }
+
+    .step-list li {
+      font-size: 0.8rem;
+      padding: 0.5rem 0.6rem;
+      margin-bottom: 0.35rem;
+      border-radius: 6px;
+      background: var(--step-idle);
+      color: var(--muted);
+      border-left: 3px solid transparent;
+      transition: all 0.25s;
+    }
+
+    .step-list li.done {
+      background: #1a2e24;
+      border-left-color: var(--report);
+      color: #a7f3d0;
+    }
+
+    .step-list li.current {
+      background: #1e3a5f;
+      border-left-color: var(--accent);
+      color: var(--text);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+    }
+
+    .status-bar {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      padding: 0.5rem 0.6rem;
+      background: var(--bg);
+      border-radius: 6px;
+      min-height: 2.4rem;
+    }
+
+    .scenario-desc {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: var(--surface);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    .scenario-desc strong { color: var(--text); }
+
+    table.matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin: 1rem 0;
+    }
+
+    table.matrix th, table.matrix td {
+      border: 1px solid var(--border);
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+    }
+
+    table.matrix th { background: var(--surface-2); color: var(--text); }
+    table.matrix td { background: var(--surface); color: #c5d0e0; }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Arquitectura de integración · KERN LIS PLUS y Roche Navify</h1>
+      <p>
+        Relaciones y flujos entre KERN LIS PLUS (KLP), el módulo de Microbiología (KMP/REAL),
+        el middleware de laboratorio general Roche Navify, y los sistemas de sitio (HIS / LIS).
+        KLP es el sistema maestro del pedido completo y de la validación final.
+      </p>
+      <nav class="toc">
+        <a href="#estatico">1. Diagrama estático</a>
+        <a href="#escenarios">2. Escenarios</a>
+        <a href="#dinamico">3. Visualización dinámica</a>
+        <a href="#matriz">4. Matriz comparativa</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ========== 1. DIAGRAMA ESTÁTICO ========== -->
+    <section id="estatico">
+      <h2>1. Diagrama estático — Vista general de sistemas</h2>
+      <p>
+        Todos los pedidos —sean de origen HIS, LIS o captura manual— se concentran en
+        <strong style="color:#7eb8f0">KERN LIS PLUS</strong>. KLP decide, al registrar el pedido
+        o al recepcionar la muestra, si el análisis se procesa en laboratorio general
+        (<strong style="color:#fdba74">Navify</strong>) o en microbiología
+        (<strong style="color:#5eead4">KMP/REAL</strong>). Tras la validación analítica de cada área,
+        los resultados vuelven a KLP para validación final, generación del informe PDF y
+        devolución al HIS/LIS (HL7 v2.x o API FHIR) o publicación en portal / impresión.
+      </p>
+
+      <div class="legend">
+        <span class="l-klp">KERN LIS PLUS</span>
+        <span class="l-kmp">KMP / REAL</span>
+        <span class="l-nav">Roche Navify</span>
+        <span class="l-his">HIS</span>
+        <span class="l-lis">LIS externo</span>
+        <span class="l-rep">Informe PDF</span>
+      </div>
+
+      <figure class="diagram-card">
+        <!-- Diagrama estático SVG: arquitectura completa -->
+        <svg viewBox="0 0 920 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de arquitectura de integración">
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#8b9bb4" />
+            </marker>
+            <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#34d399" />
+            </marker>
+            <filter id="soft">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.35"/>
+            </filter>
+          </defs>
+
+          <!-- Fondo zonas -->
+          <rect x="20" y="20" width="200" height="480" rx="12" fill="#151c28" stroke="#2d3a4f" stroke-dasharray="4 3"/>
+          <text x="120" y="48" text-anchor="middle" fill="#8b9bb4" font-size="11" font-family="Segoe UI,sans-serif" letter-spacing="0.08em">SITIO / ORIGEN</text>
+
+          <rect x="700" y="20" width="200" height="480" rx="12" fill="#151c28" stroke="#2d3a4f" stroke-dasharray="4 3"/>
+          <text x="800" y="48" text-anchor="middle" fill="#8b9bb4" font-size="11" font-family="Segoe UI,sans-serif" letter-spacing="0.08em">DESTINO RESULTADOS</text>
+
+          <!-- HIS -->
+          <rect x="45" y="80" width="150" height="56" rx="8" fill="#7c3aed" filter="url(#soft)"/>
+          <text x="120" y="105" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">HIS</text>
+          <text x="120" y="122" text-anchor="middle" fill="#e9d5ff" font-size="10" font-family="Segoe UI,sans-serif">Historia Clínica</text>
+
+          <!-- LIS externo -->
+          <rect x="45" y="170" width="150" height="56" rx="8" fill="#b45309" filter="url(#soft)"/>
+          <text x="120" y="195" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">LIS externo</text>
+          <text x="120" y="212" text-anchor="middle" fill="#fde68a" font-size="10" font-family="Segoe UI,sans-serif">opcional</text>
+
+          <!-- Captura manual -->
+          <rect x="45" y="260" width="150" height="56" rx="8" fill="#334155" stroke="#64748b" filter="url(#soft)"/>
+          <text x="120" y="285" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Captura manual</text>
+          <text x="120" y="302" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="Segoe UI,sans-serif">en KLP</text>
+
+          <!-- Portal / Impresión -->
+          <rect x="725" y="260" width="150" height="56" rx="8" fill="#059669" filter="url(#soft)"/>
+          <text x="800" y="285" text-anchor="middle" fill="#fff" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">Portal / Impresión</text>
+          <text x="800" y="302" text-anchor="middle" fill="#a7f3d0" font-size="10" font-family="Segoe UI,sans-serif">informe PDF</text>
+
+          <!-- HIS destino -->
+          <rect x="725" y="80" width="150" height="56" rx="8" fill="#7c3aed" filter="url(#soft)"/>
+          <text x="800" y="105" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">HIS</text>
+          <text x="800" y="122" text-anchor="middle" fill="#e9d5ff" font-size="10" font-family="Segoe UI,sans-serif">HL7 / FHIR</text>
+
+          <!-- LIS destino -->
+          <rect x="725" y="170" width="150" height="56" rx="8" fill="#b45309" filter="url(#soft)"/>
+          <text x="800" y="195" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">LIS externo</text>
+          <text x="800" y="212" text-anchor="middle" fill="#fde68a" font-size="10" font-family="Segoe UI,sans-serif">HL7 / FHIR</text>
+
+          <!-- KLP centro -->
+          <rect x="340" y="160" width="220" height="120" rx="12" fill="#2b6cb0" filter="url(#soft)"/>
+          <text x="450" y="200" text-anchor="middle" fill="#fff" font-size="16" font-weight="700" font-family="Segoe UI,sans-serif">KERN LIS PLUS</text>
+          <text x="450" y="220" text-anchor="middle" fill="#bfdbfe" font-size="11" font-family="Segoe UI,sans-serif">Pedido maestro · Validación final</text>
+          <text x="450" y="238" text-anchor="middle" fill="#93c5fd" font-size="10" font-family="Segoe UI,sans-serif">Enrutamiento · Informe PDF</text>
+          <text x="450" y="256" text-anchor="middle" fill="#93c5fd" font-size="10" font-family="Segoe UI,sans-serif">Resultados preliminares / finales</text>
+
+          <!-- Navify -->
+          <rect x="280" y="380" width="150" height="70" rx="10" fill="#c2410c" filter="url(#soft)"/>
+          <text x="355" y="410" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">Roche Navify</text>
+          <text x="355" y="428" text-anchor="middle" fill="#fed7aa" font-size="10" font-family="Segoe UI,sans-serif">Lab. general + analíticos</text>
+
+          <!-- KMP -->
+          <rect x="470" y="380" width="150" height="70" rx="10" fill="#0d9488" filter="url(#soft)"/>
+          <text x="545" y="410" text-anchor="middle" fill="#fff" font-size="14" font-weight="600" font-family="Segoe UI,sans-serif">KMP / REAL</text>
+          <text x="545" y="428" text-anchor="middle" fill="#99f6e4" font-size="10" font-family="Segoe UI,sans-serif">Microbiología + analíticos</text>
+
+          <!-- Flechas origen → KLP -->
+          <path d="M195 108 L335 200" stroke="#a78bfa" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M195 198 L335 215" stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+          <path d="M195 288 L340 250" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+
+          <!-- KLP → áreas -->
+          <path d="M400 280 L355 380" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#arrow-blue)"/>
+          <path d="M500 280 L545 380" stroke="#38bdf8" stroke-width="2" fill="none" marker-end="url(#arrow-blue)"/>
+          <text x="330" y="340" fill="#38bdf8" font-size="9" font-family="Segoe UI,sans-serif">pedidos</text>
+          <text x="555" y="340" fill="#38bdf8" font-size="9" font-family="Segoe UI,sans-serif">pedidos</text>
+
+          <!-- Áreas → KLP (resultados) -->
+          <path d="M320 380 L380 280" stroke="#34d399" stroke-width="1.5" fill="none" stroke-dasharray="4 3" marker-end="url(#arrow-green)"/>
+          <path d="M580 380 L520 280" stroke="#34d399" stroke-width="1.5" fill="none" stroke-dasharray="4 3" marker-end="url(#arrow-green)"/>
+          <text x="270" y="330" fill="#34d399" font-size="9" font-family="Segoe UI,sans-serif">resultados</text>
+          <text x="600" y="330" fill="#34d399" font-size="9" font-family="Segoe UI,sans-serif">resultados</text>
+
+          <!-- KLP → destinos -->
+          <path d="M560 200 L725 108" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#arrow-green)"/>
+          <path d="M560 215 L725 198" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#arrow-green)"/>
+          <path d="M560 250 L725 288" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#arrow-green)"/>
+
+          <!-- Decisión -->
+          <text x="450" y="310" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="Segoe UI,sans-serif">★ Decisión de enrutamiento</text>
+          <text x="450" y="324" text-anchor="middle" fill="#8b9bb4" font-size="9" font-family="Segoe UI,sans-serif">(registro o recepción de muestra)</text>
+        </svg>
+        <figcaption>
+          Figura 1. Arquitectura lógica. Las flechas sólidas representan pedidos; las discontinuas, resultados validados.
+          KLP concentra el pedido completo independientemente del área de procesamiento.
+        </figcaption>
+      </figure>
+
+      <div class="note">
+        <strong style="color:#e8eef6">Punto clave:</strong> solo KLP posee el pedido completo y todos los resultados
+        (laboratorio general + microbiología). Los resultados pueden ser preliminares o finales; en microbiología
+        también se contemplan resultados parciales. El informe PDF unifica todas las áreas.
+      </div>
+    </section>
+
+    <!-- ========== 2. ESCENARIOS ========== -->
+    <section id="escenarios">
+      <h2>2. Tres escenarios de despliegue</h2>
+
+      <h3>Opción A — Sin LIS: pedidos desde HIS → resultados al HIS</h3>
+      <p>
+        El HIS envía pedidos a KLP. No existe LIS externo. Tras validación final, KLP
+        devuelve resultados granulares e informe PDF al HIS (HL7 v2.x o FHIR).
+      </p>
+
+      <h3>Opción B — Con LIS: pedidos desde HIS → resultados al LIS</h3>
+      <p>
+        El HIS origina el pedido (vía LIS o hacia KLP según el sitio). Existe un LIS externo
+        que recibe los resultados granulares y el PDF desde KLP. KLP sigue siendo el maestro
+        analítico del pedido procesado en Navify y/o KMP.
+      </p>
+
+      <h3>Opción C — Sin LIS: captura manual → portal / impresión</h3>
+      <p>
+        No hay HIS ni LIS en el flujo. Los pedidos se capturan manualmente en KLP.
+        Los resultados se entregan mediante impresión del informe o publicación en el portal propio de KERN.
+      </p>
+    </section>
+
+    <!-- ========== 3. VISUALIZACIÓN DINÁMICA ========== -->
+    <section id="dinamico">
+      <h2>3. Visualización dinámica del flujo</h2>
+      <p>
+        Seleccione un escenario y pulse <em>Reproducir</em> para animar el recorrido del pedido
+        y de los resultados entre sistemas.
+      </p>
+
+      <div class="viz" id="viz">
+        <div class="viz-toolbar">
+          <div>
+            <label for="scenario">Escenario</label>
+            <select id="scenario">
+              <option value="A">A — Sin LIS · pedidos HIS · resultados HIS</option>
+              <option value="B">B — Con LIS · pedidos HIS · resultados LIS</option>
+              <option value="C">C — Sin LIS · captura manual · portal/impresión</option>
+            </select>
+          </div>
+          <button type="button" class="primary" id="btnPlay">▶ Reproducir</button>
+          <button type="button" id="btnReset">⟲ Reiniciar</button>
+          <button type="button" id="btnStep">Siguiente paso</button>
+        </div>
+
+        <div class="viz-body">
+          <div class="stage" id="stage">
+            <div class="packet" id="packet"></div>
+            <svg id="flowSvg" viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="mArr" markerWidth="7" markerHeight="7" refX="5" refY="2.5" orient="auto">
+                  <path d="M0,0 L5,2.5 L0,5 Z" fill="#64748b"/>
+                </marker>
+              </defs>
+
+              <!-- Nodos -->
+              <g class="node" id="n-his" data-id="his">
+                <rect x="20" y="40" width="110" height="48" rx="8" fill="#7c3aed"/>
+                <text x="75" y="68" text-anchor="middle" fill="#fff" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">HIS</text>
+              </g>
+
+              <g class="node" id="n-lis" data-id="lis">
+                <rect x="20" y="120" width="110" height="48" rx="8" fill="#b45309"/>
+                <text x="75" y="148" text-anchor="middle" fill="#fff" font-size="13" font-weight="600" font-family="Segoe UI,sans-serif">LIS externo</text>
+              </g>
+
+              <g class="node" id="n-manual" data-id="manual">
+                <rect x="20" y="200" width="110" height="48" rx="8" fill="#475569"/>
+                <text x="75" y="228" text-anchor="middle" fill="#fff" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">Captura manual</text>
+              </g>
+
+              <g class="node" id="n-klp" data-id="klp">
+                <rect x="220" y="110" width="160" height="80" rx="10" fill="#2b6cb0"/>
+                <text x="300" y="145" text-anchor="middle" fill="#fff" font-size="14" font-weight="700" font-family="Segoe UI,sans-serif">KERN LIS PLUS</text>
+                <text x="300" y="165" text-anchor="middle" fill="#bfdbfe" font-size="10" font-family="Segoe UI,sans-serif">maestro · validación</text>
+              </g>
+
+              <g class="node" id="n-navify" data-id="navify">
+                <rect x="220" y="280" width="130" height="56" rx="8" fill="#c2410c"/>
+                <text x="285" y="305" text-anchor="middle" fill="#fff" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">Navify</text>
+                <text x="285" y="320" text-anchor="middle" fill="#fed7aa" font-size="9" font-family="Segoe UI,sans-serif">Lab. general</text>
+              </g>
+
+              <g class="node" id="n-kmp" data-id="kmp">
+                <rect x="380" y="280" width="130" height="56" rx="8" fill="#0d9488"/>
+                <text x="445" y="305" text-anchor="middle" fill="#fff" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">KMP / REAL</text>
+                <text x="445" y="320" text-anchor="middle" fill="#99f6e4" font-size="9" font-family="Segoe UI,sans-serif">Microbiología</text>
+              </g>
+
+              <g class="node" id="n-pdf" data-id="pdf">
+                <rect x="480" y="40" width="120" height="48" rx="8" fill="#059669"/>
+                <text x="540" y="68" text-anchor="middle" fill="#fff" font-size="12" font-weight="600" font-family="Segoe UI,sans-serif">Informe PDF</text>
+              </g>
+
+              <g class="node" id="n-portal" data-id="portal">
+                <rect x="480" y="200" width="120" height="48" rx="8" fill="#047857"/>
+                <text x="540" y="228" text-anchor="middle" fill="#fff" font-size="11" font-weight="600" font-family="Segoe UI,sans-serif">Portal / Impresión</text>
+              </g>
+
+              <g class="node" id="n-his-out" data-id="his-out">
+                <rect x="480" y="110" width="120" height="40" rx="8" fill="#6d28d9"/>
+                <text x="540" y="135" text-anchor="middle" fill="#fff" font-size="11" font-weight="600" font-family="Segoe UI,sans-serif">→ HIS</text>
+              </g>
+
+              <g class="node" id="n-lis-out" data-id="lis-out">
+                <rect x="480" y="155" width="120" height="40" rx="8" fill="#92400e"/>
+                <text x="540" y="180" text-anchor="middle" fill="#fff" font-size="11" font-weight="600" font-family="Segoe UI,sans-serif">→ LIS</text>
+              </g>
+
+              <!-- Aristas base -->
+              <line class="flow-edge" id="e-his-klp" x1="130" y1="64" x2="220" y2="140" stroke="#a78bfa" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-lis-klp" x1="130" y1="144" x2="220" y2="150" stroke="#fbbf24" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-man-klp" x1="130" y1="224" x2="220" y2="170" stroke="#94a3b8" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-klp-nav" x1="270" y1="190" x2="270" y2="280" stroke="#38bdf8" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-klp-kmp" x1="340" y1="190" x2="420" y2="280" stroke="#38bdf8" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-nav-klp" x1="300" y1="280" x2="300" y2="190" stroke="#34d399" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-kmp-klp" x1="430" y1="280" x2="360" y2="190" stroke="#34d399" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-klp-pdf" x1="380" y1="120" x2="480" y2="64" stroke="#34d399" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-pdf-his" x1="540" y1="88" x2="540" y2="110" stroke="#34d399" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-pdf-lis" x1="540" y1="88" x2="540" y2="155" stroke="#34d399" stroke-width="2" marker-end="url(#mArr)"/>
+              <line class="flow-edge" id="e-pdf-portal" x1="540" y1="88" x2="540" y2="200" stroke="#34d399" stroke-width="2" marker-end="url(#mArr)"/>
+            </svg>
+          </div>
+
+          <aside class="side-panel">
+            <h4>Pasos del flujo</h4>
+            <ol class="step-list" id="stepList"></ol>
+            <div class="status-bar" id="statusBar">Seleccione un escenario y pulse Reproducir.</div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="scenario-desc" id="scenarioDesc"></div>
+    </section>
+
+    <!-- ========== 4. MATRIZ ========== -->
+    <section id="matriz">
+      <h2>4. Matriz comparativa de escenarios</h2>
+      <table class="matrix">
+        <thead>
+          <tr>
+            <th>Aspecto</th>
+            <th>A — HIS sin LIS</th>
+            <th>B — HIS + LIS</th>
+            <th>C — Manual</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Origen del pedido</td>
+            <td>HIS → KLP</td>
+            <td>HIS (vía / hacia LIS · KLP)</td>
+            <td>Captura manual en KLP</td>
+          </tr>
+          <tr>
+            <td>LIS externo</td>
+            <td>No</td>
+            <td>Sí</td>
+            <td>No</td>
+          </tr>
+          <tr>
+            <td>Procesamiento</td>
+            <td colspan="3">KLP enruta a Navify (lab. general) y/o KMP/REAL (microbiología)</td>
+          </tr>
+          <tr>
+            <td>Validación final</td>
+            <td colspan="3">Siempre en KLP (pedido completo)</td>
+          </tr>
+          <tr>
+            <td>Informe</td>
+            <td colspan="3">PDF unificado (todas las áreas) generado por KLP</td>
+          </tr>
+          <tr>
+            <td>Destino resultados</td>
+            <td>HIS (HL7 / FHIR + PDF)</td>
+            <td>LIS (HL7 / FHIR + PDF)</td>
+            <td>Portal KERN / impresión</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    KERN LIS PLUS · Integración Roche Navify · Documento de arquitectura (ES)
+  </footer>
+
+  <script>
+    const SCENARIOS = {
+      A: {
+        title: "Opción A — Sin LIS, pedidos desde HIS, resultados al HIS",
+        desc: "El HIS envía el pedido a KLP. KLP enruta a Navify y/o KMP según el tipo de prueba. Tras validación analítica y validación final en KLP, se genera el PDF y se envían resultados + PDF al HIS (HL7 v2.x o FHIR).",
+        activeNodes: ["his", "klp", "navify", "kmp", "pdf", "his-out"],
+        steps: [
+          { label: "HIS envía pedido a KLP", nodes: ["his", "klp"], edges: ["e-his-klp"], from: "n-his", to: "n-klp", msg: "ORM / ServiceRequest → KLP" },
+          { label: "KLP registra y decide enrutamiento", nodes: ["klp"], edges: [], from: "n-klp", to: "n-klp", msg: "Decisión: lab. general vs microbiología" },
+          { label: "Pedido a Navify (lab. general)", nodes: ["klp", "navify"], edges: ["e-klp-nav"], from: "n-klp", to: "n-navify", msg: "Órdenes de laboratorio general" },
+          { label: "Pedido a KMP/REAL (micro)", nodes: ["klp", "kmp"], edges: ["e-klp-kmp"], from: "n-klp", to: "n-kmp", msg: "Órdenes de microbiología" },
+          { label: "Navify valida y devuelve resultados", nodes: ["navify", "klp"], edges: ["e-nav-klp"], from: "n-navify", to: "n-klp", msg: "Resultados preliminares / finales" },
+          { label: "KMP valida y devuelve resultados", nodes: ["kmp", "klp"], edges: ["e-kmp-klp"], from: "n-kmp", to: "n-klp", msg: "Resultados parciales / finales" },
+          { label: "Validación final en KLP + PDF", nodes: ["klp", "pdf"], edges: ["e-klp-pdf"], from: "n-klp", to: "n-pdf", msg: "Informe unificado de laboratorio" },
+          { label: "Resultados + PDF → HIS", nodes: ["pdf", "his-out"], edges: ["e-pdf-his"], from: "n-pdf", to: "n-his-out", msg: "ORU / DiagnosticReport + PDF" },
+        ],
+      },
+      B: {
+        title: "Opción B — Con LIS, pedidos desde HIS, resultados al LIS",
+        desc: "Existe un LIS externo. El pedido llega a KLP (origen HIS). El procesamiento y la validación final ocurren igual que en A, pero los resultados granulares y el PDF se entregan al LIS externo vía HL7 v2.x o API FHIR.",
+        activeNodes: ["his", "lis", "klp", "navify", "kmp", "pdf", "lis-out"],
+        steps: [
+          { label: "HIS origina pedido (hacia LIS / KLP)", nodes: ["his", "lis", "klp"], edges: ["e-his-klp", "e-lis-klp"], from: "n-his", to: "n-klp", msg: "Pedido clínico → entorno LIS/KLP" },
+          { label: "KLP registra y decide enrutamiento", nodes: ["klp"], edges: [], from: "n-klp", to: "n-klp", msg: "Decisión: lab. general vs microbiología" },
+          { label: "Pedido a Navify (lab. general)", nodes: ["klp", "navify"], edges: ["e-klp-nav"], from: "n-klp", to: "n-navify", msg: "Órdenes de laboratorio general" },
+          { label: "Pedido a KMP/REAL (micro)", nodes: ["klp", "kmp"], edges: ["e-klp-kmp"], from: "n-klp", to: "n-kmp", msg: "Órdenes de microbiología" },
+          { label: "Navify valida y devuelve resultados", nodes: ["navify", "klp"], edges: ["e-nav-klp"], from: "n-navify", to: "n-klp", msg: "Resultados preliminares / finales" },
+          { label: "KMP valida y devuelve resultados", nodes: ["kmp", "klp"], edges: ["e-kmp-klp"], from: "n-kmp", to: "n-klp", msg: "Resultados parciales / finales" },
+          { label: "Validación final en KLP + PDF", nodes: ["klp", "pdf"], edges: ["e-klp-pdf"], from: "n-klp", to: "n-pdf", msg: "Informe unificado de laboratorio" },
+          { label: "Resultados + PDF → LIS externo", nodes: ["pdf", "lis-out"], edges: ["e-pdf-lis"], from: "n-pdf", to: "n-lis-out", msg: "ORU / DiagnosticReport + PDF" },
+        ],
+      },
+      C: {
+        title: "Opción C — Sin LIS, captura manual, portal / impresión",
+        desc: "Sin HIS ni LIS en el circuito. El personal registra el pedido directamente en KLP. Tras el ciclo analítico (Navify / KMP) y la validación final, el informe se imprime o se publica en el portal propio.",
+        activeNodes: ["manual", "klp", "navify", "kmp", "pdf", "portal"],
+        steps: [
+          { label: "Captura manual del pedido en KLP", nodes: ["manual", "klp"], edges: ["e-man-klp"], from: "n-manual", to: "n-klp", msg: "Alta de pedido en pantalla" },
+          { label: "KLP decide enrutamiento", nodes: ["klp"], edges: [], from: "n-klp", to: "n-klp", msg: "Decisión: lab. general vs microbiología" },
+          { label: "Pedido a Navify (lab. general)", nodes: ["klp", "navify"], edges: ["e-klp-nav"], from: "n-klp", to: "n-navify", msg: "Órdenes de laboratorio general" },
+          { label: "Pedido a KMP/REAL (micro)", nodes: ["klp", "kmp"], edges: ["e-klp-kmp"], from: "n-klp", to: "n-kmp", msg: "Órdenes de microbiología" },
+          { label: "Navify valida y devuelve resultados", nodes: ["navify", "klp"], edges: ["e-nav-klp"], from: "n-navify", to: "n-klp", msg: "Resultados preliminares / finales" },
+          { label: "KMP valida y devuelve resultados", nodes: ["kmp", "klp"], edges: ["e-kmp-klp"], from: "n-kmp", to: "n-klp", msg: "Resultados parciales / finales" },
+          { label: "Validación final en KLP + PDF", nodes: ["klp", "pdf"], edges: ["e-klp-pdf"], from: "n-klp", to: "n-pdf", msg: "Informe unificado de laboratorio" },
+          { label: "Publicación / impresión del informe", nodes: ["pdf", "portal"], edges: ["e-pdf-portal"], from: "n-pdf", to: "n-portal", msg: "Portal KERN o impresión" },
+        ],
+      },
+    };
+
+    const els = {
+      scenario: document.getElementById("scenario"),
+      btnPlay: document.getElementById("btnPlay"),
+      btnReset: document.getElementById("btnReset"),
+      btnStep: document.getElementById("btnStep"),
+      stepList: document.getElementById("stepList"),
+      statusBar: document.getElementById("statusBar"),
+      scenarioDesc: document.getElementById("scenarioDesc"),
+      packet: document.getElementById("packet"),
+      stage: document.getElementById("stage"),
+    };
+
+    let stepIndex = -1;
+    let playing = false;
+    let playTimer = null;
+
+    function nodeCenter(nodeId) {
+      const g = document.getElementById(nodeId);
+      const rect = g.querySelector("rect");
+      const svg = document.getElementById("flowSvg");
+      const stage = els.stage.getBoundingClientRect();
+      const svgRect = svg.getBoundingClientRect();
+      const x = Number(rect.getAttribute("x")) + Number(rect.getAttribute("width")) / 2;
+      const y = Number(rect.getAttribute("y")) + Number(rect.getAttribute("height")) / 2;
+      const vb = svg.viewBox.baseVal;
+      const px = svgRect.left - stage.left + (x / vb.width) * svgRect.width;
+      const py = svgRect.top - stage.top + (y / vb.height) * svgRect.height;
+      return { x: px, y: py };
+    }
+
+    function animatePacket(fromId, toId) {
+      return new Promise((resolve) => {
+        const from = nodeCenter(fromId);
+        const to = nodeCenter(toId);
+        const p = els.packet;
+        p.style.opacity = "1";
+        p.style.left = from.x + "px";
+        p.style.top = from.y + "px";
+        const start = performance.now();
+        const dur = 700;
+        function frame(t) {
+          const k = Math.min(1, (t - start) / dur);
+          const e = 1 - Math.pow(1 - k, 3);
+          p.style.left = from.x + (to.x - from.x) * e + "px";
+          p.style.top = from.y + (to.y - from.y) * e + "px";
+          if (k < 1) requestAnimationFrame(frame);
+          else {
+            setTimeout(() => { p.style.opacity = "0"; resolve(); }, 120);
+          }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    function applyScenarioChrome() {
+      const sc = SCENARIOS[els.scenario.value];
+      els.scenarioDesc.innerHTML = `<strong>${sc.title}</strong><br>${sc.desc}`;
+
+      document.querySelectorAll(".node").forEach((n) => {
+        const id = n.dataset.id;
+        n.classList.toggle("dim", !sc.activeNodes.includes(id));
+        n.classList.remove("active");
+      });
+      document.querySelectorAll(".flow-edge").forEach((e) => e.classList.remove("lit"));
+
+      els.stepList.innerHTML = sc.steps
+        .map((s, i) => `<li data-i="${i}">${i + 1}. ${s.label}</li>`)
+        .join("");
+      els.statusBar.textContent = "Listo. Pulse Reproducir o Siguiente paso.";
+      stepIndex = -1;
+      playing = false;
+      clearTimeout(playTimer);
+      els.packet.style.opacity = "0";
+      els.btnPlay.textContent = "▶ Reproducir";
+    }
+
+    async function runStep(i) {
+      const sc = SCENARIOS[els.scenario.value];
+      if (i < 0 || i >= sc.steps.length) return false;
+      const step = sc.steps[i];
+
+      document.querySelectorAll(".node").forEach((n) => {
+        const id = n.dataset.id;
+        const inScenario = sc.activeNodes.includes(id);
+        n.classList.toggle("dim", !inScenario || !step.nodes.includes(id));
+        n.classList.toggle("active", step.nodes.includes(id));
+      });
+
+      document.querySelectorAll(".flow-edge").forEach((e) => {
+        e.classList.toggle("lit", step.edges.includes(e.id));
+      });
+
+      [...els.stepList.children].forEach((li, idx) => {
+        li.classList.toggle("done", idx < i);
+        li.classList.toggle("current", idx === i);
+      });
+
+      els.statusBar.textContent = step.msg;
+      if (step.from !== step.to) {
+        await animatePacket(step.from, step.to);
+      } else {
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      return true;
+    }
+
+    async function nextStep() {
+      const sc = SCENARIOS[els.scenario.value];
+      if (stepIndex >= sc.steps.length - 1) {
+        playing = false;
+        els.btnPlay.textContent = "▶ Reproducir";
+        els.statusBar.textContent = "Flujo completado.";
+        [...els.stepList.children].forEach((li) => {
+          li.classList.add("done");
+          li.classList.remove("current");
+        });
+        return;
+      }
+      stepIndex += 1;
+      await runStep(stepIndex);
+      if (playing) {
+        if (stepIndex >= sc.steps.length - 1) {
+          playing = false;
+          els.btnPlay.textContent = "▶ Reproducir";
+          els.statusBar.textContent = "Flujo completado.";
+          els.stepList.children[stepIndex]?.classList.add("done");
+          els.stepList.children[stepIndex]?.classList.remove("current");
+        } else {
+          playTimer = setTimeout(() => nextStep(), 400);
+        }
+      }
+    }
+
+    els.scenario.addEventListener("change", applyScenarioChrome);
+    els.btnReset.addEventListener("click", applyScenarioChrome);
+    els.btnStep.addEventListener("click", () => {
+      playing = false;
+      els.btnPlay.textContent = "▶ Reproducir";
+      clearTimeout(playTimer);
+      nextStep();
+    });
+    els.btnPlay.addEventListener("click", () => {
+      if (playing) {
+        playing = false;
+        clearTimeout(playTimer);
+        els.btnPlay.textContent = "▶ Reproducir";
+        return;
+      }
+      const sc = SCENARIOS[els.scenario.value];
+      if (stepIndex >= sc.steps.length - 1) applyScenarioChrome();
+      playing = true;
+      els.btnPlay.textContent = "❚❚ Pausar";
+      nextStep();
+    });
+
+    applyScenarioChrome();
+  </script>
+</body>
+</html>
